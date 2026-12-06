@@ -40,3 +40,7 @@ __pycache__/
 .venv/
 .DS_Store
 Thumbs.db
+
+# Publish one generic network test entry; keep earlier local launchers untracked.
+/Test-*.cmd
+!/Test-Network.cmd

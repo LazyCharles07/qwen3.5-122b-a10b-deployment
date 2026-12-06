@@ -96,7 +96,7 @@ def main():
     kernel32.CreateMutexW.restype=wintypes.HANDLE
     kernel32.ReleaseMutex.argtypes=[wintypes.HANDLE]
     kernel32.CloseHandle.argtypes=[wintypes.HANDLE]
-    mutex=kernel32.CreateMutexW(None,True,'Local\\QwenDormGatewaySupervisor')
+    mutex=kernel32.CreateMutexW(None,True,'Local\\QwenLocalGatewaySupervisor')
     if not mutex: raise ctypes.WinError(ctypes.get_last_error())
     if ctypes.get_last_error()==183:
         kernel32.CloseHandle(mutex)

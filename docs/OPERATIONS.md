@@ -41,7 +41,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ops\start-all.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ops\stop-local.ps1
 ```
 
-也可双击 `Stop-Qwen.cmd`。脚本按顺序关闭 Funnel、禁用并结束 `QwenDormGateway` 任务、核对 PID 命令行后停止本工程的守护/SSH/Caddy。它不删除文件，不停止其他项目的 Python，也不关闭 Windows 的 Tailscale 服务。
+也可双击 `Stop-Qwen.cmd`。脚本按顺序关闭 Funnel、禁用并结束 `QwenLocalGateway` 任务、核对 PID 命令行后停止本工程的守护/SSH/Caddy。它不删除文件，不停止其他项目的 Python，也不关闭 Windows 的 Tailscale 服务。
 
 **随后到 AutoDL 控制台关闭计算实例，确认已关机。不要选择删除或释放实例。** 本仓库没有实例关机 API；关闭模型进程、SSH 或浏览器均不等于实例关机。
 
@@ -49,33 +49,30 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ops\stop-local.ps1
 
 只结束 Caddy/SSH 不足以停用服务：守护会在约 5 秒内恢复它们；只结束计划任务而不禁用，也可能被每分钟触发器恢复。
 
-## 4. 关闭 VPN 或切换网络后重连
+## 4. 网络切换后重连
 
-TUN 指其他代理软件的隧道模式，不是 Tailscale 自己的虚拟网卡。已有“热点 + 关闭 TUN”的成功记录；完全退出代理软件、不同运营商以及校园网需分别验证，不能互相推断。
-
-完全退出代理软件前先关闭其系统代理，防止系统仍指向已经退出的本机代理端口。Tailscale 保持连接。切换网络后先等约 45 秒；已断开的流式回答需要重新发送。
+更换本地上网线路后，保持 Tailscale 连接，先等待约 45 秒让 SSH 和公网入口恢复。正在生成的流式连接可能中断，需要重新发送请求；使用同一设备身份时，通常无需更改 Base URL 或 Key。
 
 本地后台原本正常运行时，可以只重建连接，不重启云端模型：
 
 ```powershell
-Enable-ScheduledTask -TaskName 'QwenDormGateway' | Out-Null
-Start-ScheduledTask -TaskName 'QwenDormGateway'
+Enable-ScheduledTask -TaskName 'QwenLocalGateway' | Out-Null
+Start-ScheduledTask -TaskName 'QwenLocalGateway'
 Start-Sleep -Seconds 10
 python .\ops\restart-local-workers.py
 ```
 
 如果 PID 文件缺失、进程不存在或身份不匹配，保留错误并执行第 1 节完整启动，不删除 PID 文件或批量结束 Python。
 
-在对应网络、对应 TUN 状态下选择一个测试入口：
+在当前网络执行统一测试入口：
 
 ```powershell
-.\Test-Hotspot-NoTUN.cmd
-# 校园网先完成网页认证，再按实际 TUN 状态选择：
-# .\Test-Campus-NoTUN.cmd
-# .\Test-Campus.cmd
+.\Test-Network.cmd
 ```
 
 等待 RESULT 和报告路径输出后再关闭窗口。报告只用于本地排错，不上传公开仓库。连接失败时区分 SSH、DNS、Funnel 中继和模型加载，反复重启模型不能解决网络阻断。
+
+如果要比较两条网络，可分别运行 `ops/check-network.ps1`，通过 `-Label network-a` 和 `-Label network-b` 标记报告，不需要在文件名中写入实际接入场景。
 
 ## 5. 更换一位朋友的 API Key
 
@@ -109,7 +106,7 @@ python .\ops\test-public.py --key-slot 1
 ## 6. 查看状态与报错
 
 ```powershell
-Get-ScheduledTask -TaskName 'QwenDormGateway' | Select-Object TaskName, State
+Get-ScheduledTask -TaskName 'QwenLocalGateway' | Select-Object TaskName, State
 Get-NetTCPConnection -State Listen |
     Where-Object LocalPort -In 6007,8443 |
     Select-Object LocalAddress,LocalPort,OwningProcess

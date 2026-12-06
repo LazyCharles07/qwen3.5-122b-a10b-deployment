@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 & 'C:\Program Files\Tailscale\tailscale.exe' funnel --https=443 off
-Disable-ScheduledTask -TaskName 'QwenDormGateway' | Out-Null
-Stop-ScheduledTask -TaskName 'QwenDormGateway'
+Disable-ScheduledTask -TaskName 'QwenLocalGateway' | Out-Null
+Stop-ScheduledTask -TaskName 'QwenLocalGateway'
 $roles = [ordered]@{
     'supervisor.pid' = Join-Path $PSScriptRoot 'supervise.py'
     'tunnel.pid' = Join-Path $PSScriptRoot 'tunnel.py'
@@ -21,5 +21,5 @@ foreach ($item in $roles.GetEnumerator()) {
     }
     Stop-Process -Id $managedPid -ErrorAction Stop
 }
-Get-ScheduledTask -TaskName 'QwenDormGateway' | Select-Object TaskName, State
+Get-ScheduledTask -TaskName 'QwenLocalGateway' | Select-Object TaskName, State
 Write-Output 'Local project stopped. Shut down the AutoDL instance separately in its console.'

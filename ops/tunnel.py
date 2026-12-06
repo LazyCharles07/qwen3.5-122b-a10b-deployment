@@ -63,7 +63,7 @@ class Link:
                     if not transport.is_active():
                         raise ConnectionError('SSH transport inactive')
                     # Require a round-trip response; unlike fire-and-forget
-                    # keepalives, this detects a silently broken TUN/Wi-Fi path.
+                    # keepalives, this detects a silently broken network path.
                     probe = transport.open_session(timeout=8)
                     probe.close()
             except paramiko.BadHostKeyException:

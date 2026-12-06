@@ -1,5 +1,7 @@
 # Qwen3.5-122B-A10B：AutoDL 单卡部署与本地安全网关
 
+虽然按本文的常开单卡、低并发方式部署，费用通常高于直接调用官方 API，但阿里云百炼已将 `qwen3.5-122b-a10b` 列入 **2027 年 3 月 1 日**的下线计划（以实际变更时间为准）。因此，我整理了这份经过实际部署与测试的教程，提供一种在该 API 下线后仍可自行运行这一模型的可行方式。[官方下线计划](https://help.aliyun.com/zh/model-studio/model-depreciation)
+
 在 AutoDL 的单张 RTX PRO 6000 96GB 上运行 GGUF 模型，由自己常开的 Windows 电脑建立 SSH 隧道、验证朋友的 API Key，再通过 Tailscale Funnel 提供公网 HTTPS。朋友只需要 Base URL 和 Key，无需安装 Tailscale 或其他网络客户端。
 
 默认配置是 **3 路并发、每路 262,144 tokens、BF16 K/V、视觉输入**。这来自一次指定硬件上的部署记录，不是所有驱动、量化版本和工作负载下的容量保证。1M 未完成验证，不作为本教程的推荐配置。
@@ -23,6 +25,8 @@
 
 所有 `YOUR_AUTODL_HOST`、示例设备名和路径均需按自己的环境替换。不要将教程目录与另一套正在运行的网关并行启动：两套会争用同一计划任务名称和回环端口。
 
+本版计划任务统一命名为 `QwenLocalGateway`。已有部署更新前，先用原版本的停止入口停用本地后台，再更新并重新安装计划任务，避免遗留任务与新配置并行运行。
+
 ## 0. 架构与前提
 
 ```mermaid
@@ -41,7 +45,7 @@ flowchart LR
 | 本地 | 常开的 Windows 电脑，Python 3.13，Tailscale，带限流模块的 Caddy |
 | 朋友 | 能访问 Funnel 域名的网络及 OpenAI 兼容客户端 |
 
-真正的模型接口在云端 `127.0.0.1:6006`，不启用 AutoDL 公网 Web 转发。宿舍电脑只监听 `127.0.0.1:6007` 和 `127.0.0.1:8443`，不要添加绑定全部网卡的 SSH `-g` 或 Caddy 配置。
+真正的模型接口在云端 `127.0.0.1:6006`，不启用 AutoDL 公网 Web 转发。本地网关电脑只监听 `127.0.0.1:6007` 和 `127.0.0.1:8443`，不要添加绑定全部网卡的 SSH `-g` 或 Caddy 配置。
 
 ## 阶段一：云端准备、Blackwell 编译与模型参数
 
@@ -320,7 +324,7 @@ printf 'header = "Authorization: Bearer %s"\n' "$QWEN_API_KEY" |
 unset QWEN_API_KEY
 ```
 
-更多图片请求、输出预算、思考流和 Responses 边界见 [通用 API 使用说明](docs/API.md)。日常启停和 VPN 关闭后重连见 [运维手册](docs/OPERATIONS.md)。
+更多图片请求、输出预算、思考流和 Responses 边界见 [通用 API 使用说明](docs/API.md)。日常启停和网络切换后重连见 [运维手册](docs/OPERATIONS.md)。
 
 ## 提交前检查
 

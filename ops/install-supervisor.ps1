@@ -3,12 +3,12 @@ $taskRoot = Split-Path $PSScriptRoot -Parent
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $pythonw = (Join-Path (Split-Path (Get-Command python.exe -ErrorAction Stop).Source -Parent) 'pythonw.exe')
 if (-not (Test-Path -LiteralPath $pythonw)) { throw 'pythonw.exe is missing' }
-$name = 'QwenDormGateway'
+$name = 'QwenLocalGateway'
 $script = Join-Path $PSScriptRoot 'supervise.py'
 $legacyScript = Join-Path $PSScriptRoot 'supervise-local.ps1'
 $existing = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
 if ($existing -and -not (($existing.Actions.Arguments -join ' ').Contains($script)) -and -not (($existing.Actions.Arguments -join ' ').Contains($legacyScript))) {
-    throw 'A different task already uses QwenDormGateway; refusing to overwrite'
+    throw 'A different task already uses QwenLocalGateway; refusing to overwrite'
 }
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument ('"'+$script+'"') -WorkingDirectory $taskRoot
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity

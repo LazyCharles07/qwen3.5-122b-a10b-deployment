@@ -4,16 +4,12 @@ $taskRoot = Split-Path $PSScriptRoot -Parent
 $python = (Get-Command python.exe -ErrorAction Stop).Source
 $ts = 'C:\Program Files\Tailscale\tailscale.exe'
 if ($Label -notmatch '^[A-Za-z0-9_-]+$') { throw 'Invalid report label' }
-$requestedLabel = $Label
 $adapters = @(Get-NetAdapter | Where-Object Status -EQ Up | Select-Object Name,InterfaceDescription)
-$metaUp = @($adapters | Where-Object { $_.Name -eq 'Meta' -or $_.InterfaceDescription -match 'Meta Tunnel' }).Count -gt 0
-if ($Label -like '*no-tun*' -and $metaUp) { $Label += '-tun-detected' }
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $transcript = Join-Path $PSScriptRoot "logs\network-$Label-$stamp.txt"
 Start-Transcript -LiteralPath $transcript -Force | Out-Null
 Write-Output "NETWORK TEST: $Label"
 Write-Output 'No API key will be printed. Keep this window open until RESULT is shown.'
-if ($requestedLabel -ne $Label) { Write-Output 'WARNING: Clash Meta adapter is UP. Connectivity can be tested, but this run does not verify TUN is disabled.' }
 function Invoke-NativeCaptured([string]$FilePath,[string]$Arguments) {
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = $FilePath
@@ -39,13 +35,11 @@ $hostName = $state.Self.DNSName.TrimEnd('.')
 $report = [ordered]@{
     time = (Get-Date).ToString('o')
     label = $Label
-    requestedLabel = $requestedLabel
-    clashMetaAdapterUp = $metaUp
     tailscaleState = $state.BackendState
     hostname = $hostName
     adapters = $adapters
     listeners = @(Get-NetTCPConnection -State Listen | Where-Object LocalPort -In 6007,8443 | Select-Object LocalAddress,LocalPort)
-    supervisor = (Get-ScheduledTask -TaskName QwenDormGateway).State.ToString()
+    supervisor = (Get-ScheduledTask -TaskName QwenLocalGateway).State.ToString()
 }
 $report | ConvertTo-Json -Depth 5
 $report | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot "logs\network-$Label.json")
