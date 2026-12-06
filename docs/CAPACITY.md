@@ -1,6 +1,6 @@
 # 上下文、并发和显存实测
 
-以下来自 2026-12-06 的一次部署实验，硬件是 RTX PRO 6000 Blackwell Server Edition 96GB，UD-Q4_K_XL 三片、F16 mmproj、BF16 K/V。公开版只保留汇总，原始日志含本地环境信息，因此不发布。
+以下结果来自 2026-12-06 的部署实验，硬件是 RTX PRO 6000 Blackwell Server Edition 96GB，UD-Q4_K_XL 三片、F16 mmproj、BF16 K/V。
 
 ## 推荐默认档：3 人各 256K
 

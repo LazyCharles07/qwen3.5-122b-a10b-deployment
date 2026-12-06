@@ -48,3 +48,6 @@ Thumbs.db
 # The published rotation command has one generic entry; preserve older local copies.
 /ops/rotate-*-key.py
 !/ops/rotate-client-key.py
+
+# Local maintenance records are not part of the deployment guide.
+/docs/VALIDATION.md

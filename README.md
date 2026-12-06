@@ -1,10 +1,10 @@
-# Qwen3.5-122B-A10B：AutoDL 单卡部署与本地安全网关
+# Qwen3.5-122B-A10B 部署指南：AutoDL 单卡与本地安全网关
 
-虽然按本文的常开单卡、低并发方式部署，费用通常高于直接调用官方 API，但阿里云百炼已将 `qwen3.5-122b-a10b` 列入 **2027 年 3 月 1 日**的下线计划（以实际变更时间为准）。因此，我整理了这份经过实际部署与测试的教程，提供一种在该 API 下线后仍可自行运行这一模型的可行方式。[官方下线计划](https://help.aliyun.com/zh/model-studio/model-depreciation)
+虽然按本文的常开单卡、低并发方式部署，费用通常高于直接调用官方 API，但阿里云百炼已将 `qwen3.5-122b-a10b` 列入 **2027 年 3 月 1 日**的下线计划（以实际变更时间为准）。因此，我整理了这份经过实际部署与测试的部署指南，提供一种在该 API 下线后仍可自行运行这一模型的可行方式。[官方下线计划](https://help.aliyun.com/zh/model-studio/model-depreciation)
 
-本教程在 AutoDL 的单张 RTX PRO 6000 96GB 上运行 GGUF 模型，由本地 Windows 网关建立 SSH 隧道、执行 API 鉴权和限流，再通过 Tailscale Funnel 提供公网 HTTPS。客户端只需要 Base URL 和 API Key，无需安装额外的网络软件。
+本指南在 AutoDL 的单张 RTX PRO 6000 96GB 上运行 GGUF 模型，由本地 Windows 网关建立 SSH 隧道、执行 API 鉴权和限流，再通过 Tailscale Funnel 提供公网 HTTPS。客户端只需要 Base URL 和 API Key，无需安装额外的网络软件。
 
-默认配置是 **3 路并发、每路 262,144 tokens、BF16 K/V、视觉输入**。这来自一次指定硬件上的部署记录，不是所有驱动、量化版本和工作负载下的容量保证。1M 未完成验证，不作为本教程的推荐配置。
+默认配置是 **3 路并发、每路 262,144 tokens、BF16 K/V、视觉输入**。这来自一次指定硬件上的部署记录，不是所有驱动、量化版本和工作负载下的容量保证。1M 未完成验证，不作为本指南的推荐配置。
 
 > 云端模型始终监听回环地址。网络隔离不代替平台服务条款；部署前自行确认账号和实例的使用规则。本仓库不分发模型权重、实际密钥、个人域名或原始请求日志。
 
@@ -16,18 +16,17 @@
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | 启动、暂停、彻底停止、换 Key、切换网络 |
 | [docs/API.md](docs/API.md) | 通用客户端参数、图片和思考流、Responses 边界 |
 | [docs/CAPACITY.md](docs/CAPACITY.md) | 上下文、并发、显存和测试限制 |
-| [docs/SECURITY.md](docs/SECURITY.md) | 凭据位置、忽略规则、发布前扫描 |
-| [docs/VALIDATION.md](docs/VALIDATION.md) | 公开版检查结果与尚未重装验收的范围 |
+| [docs/SECURITY.md](docs/SECURITY.md) | 凭据保护、网络边界与泄露处理 |
 | cloud/ | 云端启动脚本及参数模板 |
 | ops/ | 本地 SSH、Caddy 守护与验证脚本 |
 | Caddyfile | 回环监听、鉴权、限流和接口白名单 |
 | ssh.txt.example | SSH 配置样例，使用前复制为被忽略的 ssh.txt |
 
-所有 `YOUR_AUTODL_HOST`、示例设备名和路径均需按自己的环境替换。不要将教程目录与另一套正在运行的网关并行启动：两套会争用同一计划任务名称和回环端口。
+所有 `YOUR_AUTODL_HOST`、示例设备名和路径均需按自己的环境替换。不要将部署目录与另一套正在运行的网关并行启动：两套会争用同一计划任务名称和回环端口。
 
 本版计划任务统一命名为 `QwenLocalGateway`。已有部署更新前，先用原版本的停止入口停用本地后台，再更新并重新安装计划任务，避免遗留任务与新配置并行运行。
 
-公开版统一使用 `CLIENT_API_KEY` 系列字段管理调用方凭据。旧版配置应先备份并核对字段和认证映射，再迁移到新命名；不要直接覆盖已有密钥文件。
+调用方凭据使用 `CLIENT_API_KEY` 系列字段。已有配置应先备份并核对字段和认证映射，再迁移到新命名；不要直接覆盖已有密钥文件。
 
 ## 0. 架构与前提
 
@@ -71,7 +70,7 @@ chmod 700 /root/autodl-tmp/qwen-deploy/private
 
 ### 1.2 准备模型文件
 
-模型下载页面：[魔搭社区 · unsloth/Qwen3.5-122B-A10B-GGUF](https://modelscope.cn/models/unsloth/Qwen3.5-122B-A10B-GGUF)。本教程使用其中的 **UD-Q4_K_XL 三个分片**和 **mmproj-F16.gguf 视觉投影**，不是原始 BF16 模型。
+模型下载页面：[魔搭社区 · unsloth/Qwen3.5-122B-A10B-GGUF](https://modelscope.cn/models/unsloth/Qwen3.5-122B-A10B-GGUF)。本指南使用其中的 **UD-Q4_K_XL 三个分片**和 **mmproj-F16.gguf 视觉投影**，不是原始 BF16 模型。
 
 已有模型时只检查文件，不重复下载。需要下载时，在 AutoDL 云端执行下面的命令，**仅下载这四个文件，不下载整个仓库**：
 
@@ -126,7 +125,7 @@ cmake --build build-sm120 --config Release --target llama-server -j 8
 
 先用 8 个编译线程，避免按宿主机 CPU 数开满并行造成内存压力。[llama.cpp 编译文档](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md)
 
-兼容性提示：本教程固定的 llama.cpp 版本曾在 **Responses API 指定函数调用**中出现 `tool_choice` 格式转换问题，实测部署已通过本地补丁修复。若安装或升级后遇到同类问题，按 [API 兼容说明](docs/API.md#responses-api) 检查并应用适配补丁，重新编译、重启后验证；上游已修复时无需重复打补丁。普通 Chat Completions 不涉及这项修复。
+兼容性提示：本指南固定的 llama.cpp 版本曾在 **Responses API 指定函数调用**中出现 `tool_choice` 格式转换问题，实测部署已通过本地补丁修复。若安装或升级后遇到同类问题，按 [API 兼容说明](docs/API.md#responses-api) 检查并应用适配补丁，重新编译、重启后验证；上游已修复时无需重复打补丁。普通 Chat Completions 不涉及这项修复。
 
 ### 1.4 默认启动参数
 
@@ -336,14 +335,3 @@ unset QWEN_API_KEY
 ```
 
 更多图片请求、输出预算、思考流和 Responses 边界见 [通用 API 使用说明](docs/API.md)。日常启停和网络切换后重连见 [运维手册](docs/OPERATIONS.md)。
-
-## 提交前检查
-
-本仓库的真实配置、密钥、日志、证书、二进制和权重均应留在 `.gitignore` 覆盖的本地路径。提交前执行：
-
-```powershell
-git status --short
-python .\tools\check-secrets.py --staged
-```
-
-历史扫描及注意事项见 [安全说明](docs/SECURITY.md)。不要使用 `git add -f` 强行加入被忽略的私密文件。
