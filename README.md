@@ -71,14 +71,23 @@ chmod 700 /root/autodl-tmp/qwen-deploy/private
 
 ### 1.2 准备模型文件
 
-已有模型时只检查文件，不重复下载。模型来源：[Unsloth GGUF 仓库](https://huggingface.co/unsloth/Qwen3.5-122B-A10B-GGUF)。需要下载时，在云端安装 Hugging Face CLI 后执行：
+模型下载页面：[魔搭社区 · unsloth/Qwen3.5-122B-A10B-GGUF](https://modelscope.cn/models/unsloth/Qwen3.5-122B-A10B-GGUF)。本教程使用其中的 **UD-Q4_K_XL 三个分片**和 **mmproj-F16.gguf 视觉投影**，不是原始 BF16 模型。
+
+已有模型时只检查文件，不重复下载。需要下载时，在 AutoDL 云端执行下面的命令，**仅下载这四个文件，不下载整个仓库**：
 
 ```bash
-python -m pip install huggingface_hub
-hf download unsloth/Qwen3.5-122B-A10B-GGUF \
-  --local-dir /root/autodl-tmp/models/Qwen3.5-122B \
-  --include '*UD-Q4_K_XL*' '*mmproj-F16*'
+python -m pip install --upgrade modelscope
+modelscope download \
+  --model unsloth/Qwen3.5-122B-A10B-GGUF \
+  --revision master \
+  --local_dir /root/autodl-tmp/models/Qwen3.5-122B \
+  UD-Q4_K_XL/Qwen3.5-122B-A10B-UD-Q4_K_XL-00001-of-00003.gguf \
+  UD-Q4_K_XL/Qwen3.5-122B-A10B-UD-Q4_K_XL-00002-of-00003.gguf \
+  UD-Q4_K_XL/Qwen3.5-122B-A10B-UD-Q4_K_XL-00003-of-00003.gguf \
+  mmproj-F16.gguf
 ```
+
+这四个文件合计约 78GB；大文件下载建议在持久终端中执行，避免 SSH 断连终止下载。下载参数见 [ModelScope CLI 官方说明](https://github.com/modelscope/modelscope/blob/master/docs/source/command.md#download)。同一量化模型的 [Hugging Face 页面](https://huggingface.co/unsloth/Qwen3.5-122B-A10B-GGUF) 可作备用来源，不要把两份完整模型都留在数据盘上。
 
 预期目录如下；仓库版本更新后，以实际文件名和模型卡为准：
 
@@ -117,7 +126,7 @@ cmake --build build-sm120 --config Release --target llama-server -j 8
 
 先用 8 个编译线程，避免按宿主机 CPU 数开满并行造成内存压力。[llama.cpp 编译文档](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md)
 
-如果需要 Responses API 的指定函数调用，先阅读 [API 兼容说明](docs/API.md#responses-api)，在构建前应用随仓库提供的版本限定补丁。只用 Chat Completions 时无需该补丁。
+兼容性提示：本教程固定的 llama.cpp 版本曾在 **Responses API 指定函数调用**中出现 `tool_choice` 格式转换问题，实测部署已通过本地补丁修复。若安装或升级后遇到同类问题，按 [API 兼容说明](docs/API.md#responses-api) 检查并应用适配补丁，重新编译、重启后验证；上游已修复时无需重复打补丁。普通 Chat Completions 不涉及这项修复。
 
 ### 1.4 默认启动参数
 

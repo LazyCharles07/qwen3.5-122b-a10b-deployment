@@ -84,7 +84,7 @@ POST /v1/responses
 POST /v1/responses/input_tokens
 ```
 
-固定 llama.cpp 提交的 Responses 指定函数选择器有协议转换差异。仓库提供 [版本限定补丁](../patches/llama-responses-tool-choice.patch)，只处理扁平函数名称到 Chat Completions 嵌套形式的转换。
+本教程固定的 llama.cpp 提交曾在 Responses 指定函数调用中出现 `tool_choice` 转换问题：没有把扁平函数名转换为 Chat Completions 要求的嵌套形式。实测部署已应用本地修复，并验证指定函数调用、流式返回和工具结果回传。仓库提供对应的 [版本限定补丁](../patches/llama-responses-tool-choice.patch)；新装或升级后若遇到同类问题，记得核对、修复并重新编译与重启，不要直接假定所有版本都已修好。
 
 在全新源码目录、构建之前执行。先设置教程仓库在云端的实际路径：
 
