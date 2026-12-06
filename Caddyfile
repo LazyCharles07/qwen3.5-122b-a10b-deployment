@@ -1,0 +1,90 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	persist_config off
+	storage file_system {
+		root "{$CADDY_STORAGE_ROOT}"
+	}
+}
+
+(model_backend) {
+	reverse_proxy 127.0.0.1:6007 {
+		header_up Authorization "Bearer {$CLOUD_API_KEY}"
+		header_up -Proxy-Authorization
+		header_up -X-Api-Key
+		header_down -Server
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 30m
+		}
+	}
+}
+
+https://127.0.0.1:8443, https://localhost:8443, https://{$FUNNEL_HOST}:8443 {
+	bind 127.0.0.1
+	tls internal
+	header {
+		-Server
+		-X-Powered-By
+		Cache-Control "no-store"
+		X-Content-Type-Options "nosniff"
+	}
+	route {
+		import ops/private/friend-auth.caddy
+		handle @bad_key {
+			rate_limit {
+				zone unauthenticated {
+					key unauthenticated
+					window 1m
+					events 30
+				}
+			}
+			header Content-Type application/json
+			respond `{"error":{"message":"Unauthorized","type":"authentication_error"}}` 401
+		}
+
+		rate_limit {
+			zone friend_per_key {
+				key {friend_id}
+				window 1m
+				events 6
+			}
+			zone friend_group {
+				key friends-global
+				window 1m
+				events {$FRIEND_REQUESTS_PER_MINUTE:18}
+			}
+		}
+		request_body {
+			max_size 32MB
+		}
+		@models {
+			method GET
+			path /v1/models
+		}
+		handle @models {
+			import model_backend
+		}
+		@chat {
+			method POST
+			path /v1/chat/completions
+		}
+		handle @chat {
+			import model_backend
+		}
+		@responses {
+			method POST
+			path /v1/responses /v1/responses/input_tokens
+		}
+		handle @responses {
+			import model_backend
+		}
+		respond "Not Found: {http.request.method} {http.request.uri.path}" 404
+	}
+	handle_errors {
+		header Content-Type application/json
+		respond `{"error":{"message":"Gateway request failed","type":"gateway_error"}}` {err.status_code}
+	}
+}

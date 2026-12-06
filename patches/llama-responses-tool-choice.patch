@@ -1,0 +1,21 @@
+--- a/tools/server/server-chat.cpp
++++ b/tools/server/server-chat.cpp
+@@ -297,6 +297,18 @@
+         }
+     }
+ 
++    // Normalize the Responses named-function selector to Chat Completions.
++    if (response_body.contains("tool_choice")) {
++        const json & choice = response_body.at("tool_choice");
++        if (choice.is_object() && json_value(choice, "type", std::string()) == "function" &&
++            choice.contains("name") && !choice.contains("function")) {
++            chatcmpl_body["tool_choice"] = {
++                {"type", "function"},
++                {"function", {{"name", choice.at("name")}}},
++            };
++        }
++    }
++
+     if (response_body.contains("max_output_tokens")) {
+         chatcmpl_body.erase("max_output_tokens");
+         chatcmpl_body["max_tokens"] = response_body["max_output_tokens"];
