@@ -1,8 +1,8 @@
 # Never put real values into this file: ignore their containing files instead.
 ssh.txt
 gateway-secrets.json
-friend-auth.caddy
-friend*access.txt
+*-auth.caddy
+*access.txt
 funnel-host.txt
 gateway-profile.json
 **/private/
@@ -44,3 +44,7 @@ Thumbs.db
 # Publish one generic network test entry; keep earlier local launchers untracked.
 /Test-*.cmd
 !/Test-Network.cmd
+
+# The published rotation command has one generic entry; preserve older local copies.
+/ops/rotate-*-key.py
+!/ops/rotate-client-key.py

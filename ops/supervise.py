@@ -58,21 +58,21 @@ def caddy_env():
     from gateway_auth import render
     render(ROOT)
     keys=json.loads((PRIVATE/'gateway-secrets.json').read_text(encoding='utf-8-sig'))
-    for name in ('CLOUD_API_KEY','FRIEND_API_KEY'):
-        if not re.fullmatch(r'sk-(cloud|friend)-[a-f0-9]{64}', keys.get(name,'')):
+    for name in ('CLOUD_API_KEY','CLIENT_API_KEY'):
+        if not re.fullmatch(r'sk-(cloud|client)-[a-f0-9]{64}', keys.get(name,'')):
             raise ValueError('Missing or invalid '+name)
-    if keys['CLOUD_API_KEY']==keys['FRIEND_API_KEY']:
+    if keys['CLOUD_API_KEY']==keys['CLIENT_API_KEY']:
         raise ValueError('Internal and public API keys must differ')
     host=(ROOT/'ops/funnel-host.txt').read_text(encoding='utf-8-sig').strip()
     if not re.fullmatch(r'[a-zA-Z0-9.-]+',host): raise ValueError('Invalid Funnel host')
     env=os.environ.copy()
-    env.update({name:keys[name] for name in ('CLOUD_API_KEY','FRIEND_API_KEY')})
+    env.update({name:keys[name] for name in ('CLOUD_API_KEY','CLIENT_API_KEY')})
     env['CADDY_STORAGE_ROOT']=(PRIVATE/'caddy-data').as_posix()
     env['FUNNEL_HOST']=host
     limits=ROOT/'ops/gateway-profile.json'
     rpm=json.loads(limits.read_text()).get('requests_per_minute',6) if limits.exists() else 6
     if type(rpm) is not int or not 1<=rpm<=120: raise ValueError('Invalid authenticated request rate')
-    env['FRIEND_REQUESTS_PER_MINUTE']=str(rpm)
+    env['CLIENT_REQUESTS_PER_MINUTE']=str(rpm)
     return env
 
 def launch(role,args,pid_file,env=None):

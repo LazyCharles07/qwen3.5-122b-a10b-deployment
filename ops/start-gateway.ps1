@@ -9,7 +9,7 @@ $rpm = 6
 if (Test-Path -LiteralPath $limitsFile) { $rpm = (Get-Content -LiteralPath $limitsFile -Raw | ConvertFrom-Json).requests_per_minute }
 $parsedRpm = 0
 if (-not [int]::TryParse([string]$rpm,[ref]$parsedRpm) -or $parsedRpm -lt 1 -or $parsedRpm -gt 120) { throw 'Invalid authenticated request rate' }
-$env:FRIEND_REQUESTS_PER_MINUTE = [string]$parsedRpm
+$env:CLIENT_REQUESTS_PER_MINUTE = [string]$parsedRpm
 $env:CADDY_STORAGE_ROOT = (Join-Path $PSScriptRoot 'private\caddy-data').Replace('\','/')
 $hostFile = Join-Path $PSScriptRoot 'funnel-host.txt'
 if (Test-Path -LiteralPath $hostFile) {
@@ -17,12 +17,12 @@ if (Test-Path -LiteralPath $hostFile) {
 } else { $env:FUNNEL_HOST = 'gateway.invalid' }
 if ($env:FUNNEL_HOST -notmatch '^[a-zA-Z0-9.-]+$') { throw 'Invalid Funnel hostname' }
 $secrets = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'private\gateway-secrets.json') -Raw | ConvertFrom-Json
-foreach ($name in @('CLOUD_API_KEY','FRIEND_API_KEY')) {
+foreach ($name in @('CLOUD_API_KEY','CLIENT_API_KEY')) {
     $value = $secrets.$name
-    if ($value -notmatch '^sk-(cloud|friend)-[a-f0-9]{64}$') { throw "Missing or invalid $name" }
+    if ($value -notmatch '^sk-(cloud|client)-[a-f0-9]{64}$') { throw "Missing or invalid $name" }
     [Environment]::SetEnvironmentVariable($name, $value, 'Process')
 }
-if ($env:CLOUD_API_KEY -eq $env:FRIEND_API_KEY) { throw 'Public and internal keys must differ' }
+if ($env:CLOUD_API_KEY -eq $env:CLIENT_API_KEY) { throw 'Public and internal keys must differ' }
 $caddy = Join-Path $taskRoot 'bin\caddy-ratelimit.exe'
 $config = Join-Path $taskRoot 'Caddyfile'
 & $caddy validate --config $config --adapter caddyfile

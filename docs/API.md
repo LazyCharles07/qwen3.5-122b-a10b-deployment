@@ -5,7 +5,7 @@
 ```text
 Base URL: https://your-device.your-tailnet.ts.net/v1
 Model: qwen3.5-122b-a10b
-API Key: 对应朋友的独立 Key，不含 Bearer 前缀
+API Key: 对应调用方的独立 Key，不含 Bearer 前缀
 ```
 
 若客户端分别要求 Host 和 Path：Host 填 HTTPS 域名，Path 填 `/v1/chat/completions`；不要把 `/v1` 拼两次。OpenAI-compatible 代表接口形状兼容，不代表支持 OpenAI 平台的全部托管能力。

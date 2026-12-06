@@ -21,10 +21,10 @@ results={}
 if not args.public_only:
  for name,key in [('missing',None),('wrong','sk-invalid'),('internal_rejected',keys['CLOUD_API_KEY'])]:
   status,_=call(key);results[name]=status;assert status==401,(name,status)
-names=['FRIEND_API_KEY','FRIEND_API_KEY_2','FRIEND_API_KEY_3']
+names=['CLIENT_API_KEY','CLIENT_API_KEY_2','CLIENT_API_KEY_3']
 if not args.public_only:
  for i,name in enumerate(names,1):
-  status,_=call(keys[name]);results['friend'+str(i)+'_models']=status;assert status==200,status
+  status,_=call(keys[name]);results['client'+str(i)+'_models']=status;assert status==200,status
 barrier=threading.Barrier(3)
 def run(i):
  barrier.wait()
@@ -32,14 +32,14 @@ def run(i):
     'max_tokens':32,'temperature':0.0,'presence_penalty':0.0,'chat_template_kwargs':{'enable_thinking':False}})
  assert status==200,(status,raw[:200])
  answer=json.loads(raw)['choices'][0]['message']['content'];assert str(42+i) in answer,answer
- return {'friend':i+1,'status':status,'answer':answer}
+ return {'client':i+1,'status':status,'answer':answer}
 with ThreadPoolExecutor(max_workers=3) as pool:results['concurrent']=list(pool.map(run,range(3)))
 # Three calls per key have not been used: one models call + one chat so far.
 if not args.public_only:
  statuses=[call(keys[names[0]])[0] for _ in range(5)]
- results['friend1_remaining_burst']=statuses
+ results['client1_remaining_burst']=statuses
  assert 429 in statuses,statuses
- status,_=call(keys[names[1]]);results['friend2_independent']=status;assert status==200,status
+ status,_=call(keys[names[1]]);results['client2_independent']=status;assert status==200,status
 print(json.dumps(results,ensure_ascii=False,indent=2))
 name='test-three-public.json' if args.public_only else 'test-three-keys.json'
 (ROOT/'ops/logs'/name).write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')

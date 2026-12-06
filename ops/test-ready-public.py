@@ -4,7 +4,7 @@ import base64,io,json,ssl,time,urllib.request
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 host=(ROOT/'ops/funnel-host.txt').read_text().strip()
-key=json.loads((ROOT/'ops/private/gateway-secrets.json').read_text())['FRIEND_API_KEY_3']
+key=json.loads((ROOT/'ops/private/gateway-secrets.json').read_text())['CLIENT_API_KEY_3']
 opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=ssl.create_default_context()))
 def request(body):
  return urllib.request.Request('https://'+host+'/v1/chat/completions',data=json.dumps(body).encode(),

@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 RULES = {
-    'api-token': re.compile(rb'\b(?:sk-(?:cloud|friend)-[a-f0-9]{64}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b'),
+    'api-token': re.compile(rb'\b(?:sk-[a-z]+-[a-f0-9]{64}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b'),
     'private-key': re.compile(rb'-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----'),
     'personal-user-path': re.compile(rb'[A-Za-z]:[\\/](?:Users|Documents and Settings)[\\/][^\s\"\']+'),
     'cloud-ssh-host': re.compile(rb'connect\.[a-z0-9.-]+\.seetacloud\.com', re.I),
@@ -22,9 +22,10 @@ def forbidden_path(name):
     if path.name.endswith('.example'):
         return False
     return (any(part in ('private', 'logs', 'caddy-data', 'bin', 'models', '.venv') for part in path.parts)
-            or path.name in ('ssh.txt', 'gateway-secrets.json', 'friend-auth.caddy', 'funnel-host.txt', 'gateway-profile.json')
+            or path.name in ('ssh.txt', 'gateway-secrets.json', 'funnel-host.txt', 'gateway-profile.json')
+            or path.name.endswith('-auth.caddy')
             or path.name.startswith(('known_hosts', 'id_rsa', 'id_ed25519'))
-            or (path.name.startswith('friend') and path.name.endswith('access.txt'))
+            or path.name.endswith('access.txt')
             or path.name == '.env' or path.name.startswith('.env.')
             or re.search(r'\.sqlite(?:3)?(?:-wal|-shm)?$', path.name) is not None
             or path.suffix in ('.pem', '.key', '.p12', '.pfx', '.gguf', '.exe', '.dll', '.so', '.log', '.jsonl', '.db', '.pid'))

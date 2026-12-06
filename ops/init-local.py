@@ -12,10 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def write_access(root, data, host):
     private = root / 'ops/private'
-    for i, name in enumerate(('FRIEND_API_KEY', 'FRIEND_API_KEY_2', 'FRIEND_API_KEY_3'), 1):
+    for i, name in enumerate(('CLIENT_API_KEY', 'CLIENT_API_KEY_2', 'CLIENT_API_KEY_3'), 1):
         text = (f'Base URL: https://{host}/v1\nAPI Key: {data[name]}\n'
                 'Model: qwen3.5-122b-a10b\n')
-        (private / f'friend-{i}-access.txt').write_text(text, encoding='utf-8')
+        (private / f'client-{i}-access.txt').write_text(text, encoding='utf-8')
 
 
 def initialize(root, host):
@@ -32,15 +32,17 @@ def initialize(root, host):
         raise ValueError('Existing host differs; back up and review it before changing the deployment URL')
     target = private / 'gateway-secrets.json'
     data = json.loads(target.read_text(encoding='utf-8-sig')) if target.exists() else {}
+    if any(name != 'CLOUD_API_KEY' and not re.fullmatch(r'CLIENT_API_KEY(?:_[0-9]+)?', name) for name in data):
+        raise ValueError('Existing credential fields differ; back up and review the namespace before migration')
     data.setdefault('CLOUD_API_KEY', 'sk-cloud-' + secrets.token_hex(32))
-    for name in ('FRIEND_API_KEY', 'FRIEND_API_KEY_2', 'FRIEND_API_KEY_3'):
-        data.setdefault(name, 'sk-friend-' + secrets.token_hex(32))
+    for name in ('CLIENT_API_KEY', 'CLIENT_API_KEY_2', 'CLIENT_API_KEY_3'):
+        data.setdefault(name, 'sk-client-' + secrets.token_hex(32))
     for name, value in data.items():
-        if name == 'CLOUD_API_KEY' or re.fullmatch(r'FRIEND_API_KEY(?:_[0-9]+)?', name):
-            prefix = 'cloud' if name == 'CLOUD_API_KEY' else 'friend'
+        if name == 'CLOUD_API_KEY' or re.fullmatch(r'CLIENT_API_KEY(?:_[0-9]+)?', name):
+            prefix = 'cloud' if name == 'CLOUD_API_KEY' else 'client'
             if not re.fullmatch('sk-' + prefix + '-[a-f0-9]{64}', value):
                 raise ValueError('Invalid key format in ' + name)
-    values = [value for name, value in data.items() if name == 'CLOUD_API_KEY' or name.startswith('FRIEND_API_KEY')]
+    values = [value for name, value in data.items() if name == 'CLOUD_API_KEY' or name.startswith('CLIENT_API_KEY')]
     if len(values) != len(set(values)):
         raise ValueError('All keys must be distinct')
     target.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
@@ -59,4 +61,4 @@ if __name__ == '__main__':
     parser.add_argument('--host', required=True)
     args = parser.parse_args()
     print('Private credentials initialized/preserved at', initialize(ROOT, args.host))
-    print('Keys were not printed. Share only each individual friend access file.')
+    print('Keys were not printed. Share only each individual client access file.')

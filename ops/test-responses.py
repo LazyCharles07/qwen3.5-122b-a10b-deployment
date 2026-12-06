@@ -24,7 +24,7 @@ def save():
  (ROOT/'ops/logs'/name).write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')
 for name,key in [('missing',None),('wrong','sk-invalid'),('internal',keys['CLOUD_API_KEY'])]:
  status,_=call('/v1/responses',simple,key);results[name]=status;assert status==401,(name,status)
-key=keys['FRIEND_API_KEY_2']
+key=keys['CLIENT_API_KEY_2']
 status,data=call('/v1/responses',simple,key)
 assert status==200,(status,data)
 answer=''.join(c.get('text','') for o in data.get('output',[]) for c in o.get('content',[]) if c.get('type')=='output_text')
@@ -82,7 +82,7 @@ assert '42' in answer,answer
 results['function_output_replay']={'status':status,'answer':answer}
 save()
 # Authenticated management paths are still rejected by the gateway.
-status,_=call('/props',{},keys['FRIEND_API_KEY_3']);results['management_path']=status;assert status==404,status
+status,_=call('/props',{},keys['CLIENT_API_KEY_3']);results['management_path']=status;assert status==404,status
 print(json.dumps(results,ensure_ascii=False,indent=2))
 name='test-responses-public.json' if args.public else 'test-responses-local.json'
 (ROOT/'ops/logs'/name).write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf-8')

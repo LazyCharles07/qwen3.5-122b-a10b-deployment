@@ -5,7 +5,7 @@
 | 内容 | 位置 | Git 策略 |
 | --- | --- | --- |
 | SSH 命令和密码 | ssh.txt | 忽略，只提供 ssh.txt.example |
-| 云端内部 Key、朋友 Key | ops/private/gateway-secrets.json | 整个 private 目录忽略 |
+| 云端内部 Key、调用方 Key | ops/private/gateway-secrets.json | 整个 private 目录忽略 |
 | 单人接入说明、备份和认证映射 | ops/private/ | 忽略，不公开 |
 | SSH 指纹、known_hosts、PID、私有 CA | ops/private/ | 忽略，不公开 |
 | 真实 Funnel 设备名 | ops/funnel-host.txt | 忽略，公开文档用占位符 |
@@ -18,9 +18,9 @@
 ## 网络与鉴权边界
 
 - 云端只绑定回环，SSH 隧道只绑定本机回环，不启用 AutoDL 公网模型端口。
-- 朋友 Key 与内部 Key 分离，Caddy 验证后改写上游 Authorization。
+- 调用方 Key 与内部 Key 分离，Caddy 验证后改写上游 Authorization。
 - 只有白名单 API 可达，Caddy 管理 API 关闭，公网不开放 slots/props 等模型管理路径。
-- TLS 私钥和内部 CA 只在被忽略的私密目录；本机自签名不要求朋友跳过公网证书验证。
+- TLS 私钥和内部 CA 只在被忽略的私密目录；本机自签名不要求调用方跳过公网证书验证。
 - 限流降低请求滥用风险，但 Key 持有人仍可提交很长的合法推理任务。Key 仅分给可信使用者，并保留轮换能力。
 - 本地管理员或设备被入侵后可能读取进程环境和文件；因此本地系统本身也要保护。
 

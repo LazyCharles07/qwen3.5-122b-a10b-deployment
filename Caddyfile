@@ -32,7 +32,7 @@ https://127.0.0.1:8443, https://localhost:8443, https://{$FUNNEL_HOST}:8443 {
 		X-Content-Type-Options "nosniff"
 	}
 	route {
-		import ops/private/friend-auth.caddy
+		import ops/private/client-auth.caddy
 		handle @bad_key {
 			rate_limit {
 				zone unauthenticated {
@@ -46,15 +46,15 @@ https://127.0.0.1:8443, https://localhost:8443, https://{$FUNNEL_HOST}:8443 {
 		}
 
 		rate_limit {
-			zone friend_per_key {
-				key {friend_id}
+			zone client_per_key {
+				key {client_id}
 				window 1m
 				events 6
 			}
-			zone friend_group {
-				key friends-global
+			zone client_group {
+				key clients-global
 				window 1m
-				events {$FRIEND_REQUESTS_PER_MINUTE:18}
+				events {$CLIENT_REQUESTS_PER_MINUTE:18}
 			}
 		}
 		request_body {

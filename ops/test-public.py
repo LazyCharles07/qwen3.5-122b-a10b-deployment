@@ -12,7 +12,7 @@ host = (ROOT/'ops/funnel-host.txt').read_text().strip()
 parser=argparse.ArgumentParser()
 parser.add_argument('--key-slot',type=int,choices=[1,2,3],default=1)
 arguments=parser.parse_args()
-key_name='FRIEND_API_KEY' if arguments.key_slot==1 else 'FRIEND_API_KEY_'+str(arguments.key_slot)
+key_name='CLIENT_API_KEY' if arguments.key_slot==1 else 'CLIENT_API_KEY_'+str(arguments.key_slot)
 key = json.loads((ROOT/'ops/private/gateway-secrets.json').read_text())[key_name]
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 addresses=[]

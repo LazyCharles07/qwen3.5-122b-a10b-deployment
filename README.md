@@ -2,7 +2,7 @@
 
 虽然按本文的常开单卡、低并发方式部署，费用通常高于直接调用官方 API，但阿里云百炼已将 `qwen3.5-122b-a10b` 列入 **2027 年 3 月 1 日**的下线计划（以实际变更时间为准）。因此，我整理了这份经过实际部署与测试的教程，提供一种在该 API 下线后仍可自行运行这一模型的可行方式。[官方下线计划](https://help.aliyun.com/zh/model-studio/model-depreciation)
 
-在 AutoDL 的单张 RTX PRO 6000 96GB 上运行 GGUF 模型，由自己常开的 Windows 电脑建立 SSH 隧道、验证朋友的 API Key，再通过 Tailscale Funnel 提供公网 HTTPS。朋友只需要 Base URL 和 Key，无需安装 Tailscale 或其他网络客户端。
+本教程在 AutoDL 的单张 RTX PRO 6000 96GB 上运行 GGUF 模型，由本地 Windows 网关建立 SSH 隧道、执行 API 鉴权和限流，再通过 Tailscale Funnel 提供公网 HTTPS。客户端只需要 Base URL 和 API Key，无需安装额外的网络软件。
 
 默认配置是 **3 路并发、每路 262,144 tokens、BF16 K/V、视觉输入**。这来自一次指定硬件上的部署记录，不是所有驱动、量化版本和工作负载下的容量保证。1M 未完成验证，不作为本教程的推荐配置。
 
@@ -27,11 +27,13 @@
 
 本版计划任务统一命名为 `QwenLocalGateway`。已有部署更新前，先用原版本的停止入口停用本地后台，再更新并重新安装计划任务，避免遗留任务与新配置并行运行。
 
+公开版统一使用 `CLIENT_API_KEY` 系列字段管理调用方凭据。旧版配置应先备份并核对字段和认证映射，再迁移到新命名；不要直接覆盖已有密钥文件。
+
 ## 0. 架构与前提
 
 ```mermaid
 flowchart LR
-    Friend[朋友的 OpenAI 兼容客户端] -->|公网 HTTPS 443| Funnel[Tailscale Funnel]
+    Client[OpenAI 兼容客户端] -->|公网 HTTPS 443| Funnel[Tailscale Funnel]
     Funnel -->|本机 HTTPS 8443| Caddy[Caddy 鉴权与限流]
     Caddy -->|本机 HTTP 6007| SSH[本地 SSH 隧道]
     SSH -->|SSH 加密连接| Cloud[AutoDL 回环 6006 / llama-server]
@@ -43,7 +45,7 @@ flowchart LR
 | 编译环境 | 实测使用 CUDA Toolkit 13.0；编译器必须识别 CUDA 架构 120 |
 | 模型 | Qwen3.5-122B-A10B UD-Q4_K_XL 三分片与对应 mmproj-F16.gguf |
 | 本地 | 常开的 Windows 电脑，Python 3.13，Tailscale，带限流模块的 Caddy |
-| 朋友 | 能访问 Funnel 域名的网络及 OpenAI 兼容客户端 |
+| 调用方 | 能访问 Funnel 域名的网络及 OpenAI 兼容客户端 |
 
 真正的模型接口在云端 `127.0.0.1:6006`，不启用 AutoDL 公网 Web 转发。本地网关电脑只监听 `127.0.0.1:6007` 和 `127.0.0.1:8443`，不要添加绑定全部网卡的 SSH `-g` 或 Caddy 配置。
 
@@ -190,7 +192,7 @@ REPLACE_WITH_YOUR_SSH_PASSWORD
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ops\setup-local.ps1 -FunnelHost 'your-device.your-tailnet.ts.net'
 ```
 
-此步骤生成一把内部 Key 和三把独立朋友 Key，限制本地私密目录 ACL。再次对同一主机执行会保留已有 Key。所有值只写入被忽略的本地文件，不在终端输出。
+此步骤生成一把内部 Key 和三把独立调用方 Key，限制本地私密目录 ACL。再次对同一主机执行会保留已有 Key。所有值只写入被忽略的本地文件，不在终端输出。
 
 ### 2.3 从可信控制台核对 SSH 主机指纹
 
@@ -232,12 +234,12 @@ ssh -NT -p 12345 -L 127.0.0.1:6007:127.0.0.1:6006 -o ServerAliveInterval=20 -o S
 
 [Caddyfile](Caddyfile) 已包含完整可用配置。它只监听本机 HTTPS 8443，并按以下顺序处理请求：
 
-1. 将完整 Bearer Key 映射为固定 friend1/2/3 身份；不匹配返回 401。
+1. 将完整 Bearer Key 映射为固定 client1/2/3 身份；不匹配返回 401。
 2. 每把 Key 每分钟 6 次，三把合计每分钟 18 次；未认证请求单独限流，超过返回 429。
 3. 只允许模型列表、Chat Completions 和有限 Responses 路由，管理接口返回 404。
 4. 把上游鉴权替换为内部云端 Key，再代理到本机 6007，立即刷新流式内容。
 
-固定身份桶避免伪造 IP 或随机 Key 无限创建限流桶。此配置限制请求数量，不限制每次推理的成本；仍应只将 Key 分配给可信朋友，并设置合理的客户端输出预算。
+固定身份桶避免伪造 IP 或随机 Key 无限创建限流桶。此配置限制请求数量，不限制每次推理的成本；仍应只将 Key 分配给可信调用方，并设置合理的客户端输出预算。
 
 只验证配置，不启动第二份 Caddy：
 
@@ -268,7 +270,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\ops\start-all.ps1
 & 'C:\Program Files\Tailscale\tailscale.exe' funnel status
 ```
 
-首次使用按 Tailscale 提示由账号所有者启用 Funnel。后台模式不依赖命令行窗口保持打开。这里对自签名证书的跳过校验仅限固定的本机回环目标；朋友访问公网 HTTPS 时正常验证证书。
+首次使用按 Tailscale 提示由账号所有者启用 Funnel。后台模式不依赖命令行窗口保持打开。这里对自签名证书的跳过校验仅限固定的本机回环目标；调用方访问公网 HTTPS 时正常验证证书。
 
 Funnel 挂在根路径，保留请求中的 `/v1`。不要额外加 `/v1` 挂载点或在 Caddy 中剥除它，否则可能重复或丢失路径。
 
@@ -281,15 +283,15 @@ https://your-device.your-tailnet.ts.net/v1/chat/completions
 
 Funnel 受账号权限、允许端口和带宽限制约束；当前网络也必须能到达其相关服务。[Tailscale Funnel 官方说明](https://tailscale.com/docs/reference/tailscale-cli/funnel)
 
-## 阶段五：朋友接入与验收
+## 阶段五：调用方接入与验收
 
-每位朋友只发送对应的一份 `ops/private/friend-N-access.txt`，不要发送包含全部 Key 的 JSON 或 SSH 配置。
+为每个调用方分配独立 Key，并仅分发对应的 `ops/private/client-N-access.txt`。包含全部 Key 的 JSON 和 SSH 配置只留在部署端。
 
 ```text
 协议：OpenAI Chat Completions
 Base URL：https://your-device.your-tailnet.ts.net/v1
 模型：qwen3.5-122b-a10b
-API Key：对应朋友接入文件中的完整字符串，不含 Bearer 前缀
+API Key：对应调用方接入文件中的完整字符串，不含 Bearer 前缀
 ```
 
 本地执行一次真实公网验证，脚本读取私密文件，不打印 Key：
@@ -308,7 +310,7 @@ python .\ops\test-ready-public.py
 
 期望图片回答 Red，并收到 thinking SSE 和最终答案 1776。不要在一分钟内反复运行测试，以免触发正常限流。
 
-异地朋友在 Bash 中也可执行以下验证，手动输入自己的 Key，不把真实值写进脚本：
+调用方可在 Bash 中执行以下验证，交互输入分配的 Key，不把真实值写进脚本：
 
 ```bash
 BASE_URL='https://your-device.your-tailnet.ts.net/v1'

@@ -74,21 +74,21 @@ python .\ops\restart-local-workers.py
 
 如果要比较两条网络，可分别运行 `ops/check-network.ps1`，通过 `-Label network-a` 和 `-Label network-b` 标记报告，不需要在文件名中写入实际接入场景。
 
-## 5. 更换一位朋友的 API Key
+## 5. 调用方 API Key 轮换
 
-一把内部 Key 对应云端鉴权，三把朋友 Key 对应三个独立限流身份：
+一把内部 Key 对应云端鉴权，三把调用方 Key 对应三个独立限流身份：
 
 | 编号 | 本地 JSON 字段 | 单独分发的文件 |
 | --- | --- | --- |
-| 1 | FRIEND_API_KEY | ops/private/friend-1-access.txt |
-| 2 | FRIEND_API_KEY_2 | ops/private/friend-2-access.txt |
-| 3 | FRIEND_API_KEY_3 | ops/private/friend-3-access.txt |
+| 1 | CLIENT_API_KEY | ops/private/client-1-access.txt |
+| 2 | CLIENT_API_KEY_2 | ops/private/client-2-access.txt |
+| 3 | CLIENT_API_KEY_3 | ops/private/client-3-access.txt |
 
-先暂停公网入口并等待生成结束。在本地后台仍运行的情况下，更换朋友 1：
+先暂停公网入口并等待生成结束。在本地后台仍运行的情况下，更换调用方 1：
 
 ```powershell
 & 'C:\Program Files\Tailscale\tailscale.exe' funnel --https=443 off
-python .\ops\rotate-friend-key.py --slot 1
+python .\ops\rotate-client-key.py --slot 1
 ```
 
 确认脚本无报错，再执行：
@@ -99,7 +99,7 @@ python .\ops\restart-local-workers.py
 python .\ops\test-public.py --key-slot 1
 ```
 
-新 Key 在对应接入文件中，脚本不打印密钥。它会先备份旧配置并同步更新接入说明；Caddy 重启后旧 Key 不再通过新请求鉴权，其他两把朋友 Key 和云端内部 Key 保持不变。换朋友 2/3 时同时改两个命令的编号。
+新 Key 在对应接入文件中，脚本不打印密钥。它会先备份旧配置并同步更新接入说明；Caddy 重启后旧 Key 不再通过新请求鉴权，其他两把调用方 Key 和云端内部 Key 保持不变。换调用方 2/3 时同时改两个命令的编号。
 
 只有内部 Key 泄露时才需要更换 `CLOUD_API_KEY`。这需要备份并同步修改本地 JSON 和云端 `private/cloud-api-key`，然后重启云端模型与本地 Caddy；`remote.py --upload-key` 遇到不同的现有值会拒绝覆盖，不是内部 Key 轮换工具。
 
